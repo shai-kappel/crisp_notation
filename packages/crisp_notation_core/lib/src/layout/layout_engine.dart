@@ -2703,7 +2703,8 @@ class _LayoutBuilder {
           // `!` crashed on (a soprano/baritone/French-violin key change).
           : _keyAccidentalPositions(_clef, sharp: _key.fifths > 0);
       final naturalWidth = _glyphWidth(SmuflGlyph.accidentalNatural);
-      for (var i = 0; i < oldSteps.length; i++) {
+      // A clef-less staff draws no signature, so it has none to cancel.
+      for (var i = 0; !score.clefless && i < oldSteps.length; i++) {
         if (keyChange.alterFor(oldSteps[i]) == _key.alterFor(oldSteps[i])) {
           continue;
         }

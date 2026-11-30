@@ -1024,6 +1024,8 @@ Score _slice(
   final sliceEnd = sliceIndices.isEmpty ? null : sliceIndices.reduce(max);
   return Score(
     clef: clefAt[first],
+    // A clef-less score's systems are clef-less too.
+    clefless: score.clefless,
     keySignature: keyAt[first],
     // The time signature shows on the first system and where it changes.
     // Kept even when not drawn — beaming windows derive from it.

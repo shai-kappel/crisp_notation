@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+- `Score.clefless` (default false) draws a staff with no clef and no key
+  signature, for theory exercises where the clef is the question ("which
+  clef makes this a scale?"). The notes stay where `Score.clef` places them,
+  so a clef-less treble score puts every note on its treble line or space,
+  with its own accidentals. The staff starts at the leading padding, with no
+  room kept for the missing clef, so it is exactly one clef advance narrower
+  than the same score with its clef. A key change draws no signature and no
+  cancelling naturals. Every system of a wrapped score is clef-less too, and
+  the flag survives `copyWith` and `transposedBy`. A score that does not set
+  it lays out and paints exactly as before.
+
 ## 0.14.0 (2026-11-01)
 
 Chord symbols speak MusicXML's full `<kind>` vocabulary with `<degree>`
