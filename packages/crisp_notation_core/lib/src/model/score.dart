@@ -18,6 +18,27 @@ class Score {
   /// The staff's clef.
   final Clef clef;
 
+  /// Whether the staff is drawn without its clef and key signature (default
+  /// false). A theory exercise shows notes on a bare staff — "which clef
+  /// makes this a scale?" — and a clef would give the answer away.
+  ///
+  /// Only the drawing changes: the notes stay where [clef] puts them (so a
+  /// clef-less [Clef.treble] score places them as treble does), and the
+  /// staff starts at the leading padding, with no room kept for the missing
+  /// clef or signature. The key signature is not drawn, at the start or at a
+  /// key change, but still decides which notes need an accidental; give a
+  /// clef-less score `KeySignature(0)` unless that is wanted.
+  ///
+  /// Only the score's own clef is left out: at the start and, in
+  /// `layoutSystems`, at the start of every system where it is the clef in
+  /// force. A clef change is drawn, as a clef change, inside a system and at
+  /// a system's start alike (a break the caller chooses or one the width
+  /// makes); a system that starts in a clef other than the score's own,
+  /// after a change on an earlier system, draws that clef as a change at its
+  /// first measure. A score that does not set this lays out exactly as
+  /// before it existed.
+  final bool clefless;
+
   /// The key signature (default: no sharps or flats).
   final KeySignature keySignature;
 
@@ -182,6 +203,7 @@ class Score {
   /// Creates a score (treat the lists as immutable).
   const Score({
     required this.clef,
+    this.clefless = false,
     this.keySignature = const KeySignature(0),
     this.timeSignature,
     required this.measures,
@@ -751,6 +773,7 @@ class Score {
         };
     return Score(
       clef: clef,
+      clefless: clefless,
       keySignature: _transposedKey(
         keySignature,
         interval,
@@ -895,6 +918,7 @@ class Score {
   /// prove it stays that way when fields are added.
   Score copyWith({
     Clef? clef,
+    bool? clefless,
     KeySignature? keySignature,
     TimeSignature? timeSignature,
     List<Measure>? measures,
@@ -944,6 +968,7 @@ class Score {
   }) =>
       Score(
         clef: clef ?? this.clef,
+        clefless: clefless ?? this.clefless,
         keySignature: keySignature ?? this.keySignature,
         timeSignature: timeSignature ?? this.timeSignature,
         measures: measures ?? this.measures,
@@ -996,6 +1021,7 @@ class Score {
   bool operator ==(Object other) =>
       other is Score &&
       other.clef == clef &&
+      other.clefless == clefless &&
       other.keySignature == keySignature &&
       other.timeSignature == timeSignature &&
       listEquals(other.measures, measures) &&
@@ -1084,6 +1110,7 @@ class Score {
             Object.hashAll(golpes),
             Object.hashAll(wahs),
             Object.hashAll(fades),
+            clefless,
           ),
           Object.hashAll(chordDiagrams),
           Object.hashAll(jazzMarks),

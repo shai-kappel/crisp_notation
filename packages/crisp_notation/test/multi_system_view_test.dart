@@ -539,4 +539,126 @@ void main() {
     expect(renderOf(tester).showNoteNames, isFalse);
     expect(renderOf(tester).noteNameStyle, NoteNameStyle.letter);
   });
+
+  group('systemBreaks', () {
+    // Full-staff vertical lines (top line y 0 to bottom line y 4): the
+    // barlines, left to right.
+    List<LinePrimitive> barlinesOf(ScoreLayout layout) => layout.primitives
+        .whereType<LinePrimitive>()
+        .where((l) =>
+            l.from.x == l.to.x &&
+            (l.from.y - l.to.y).abs() == 4 &&
+            (l.from.y == 0 || l.to.y == 0))
+        .toList()
+      ..sort((a, b) => a.from.x.compareTo(b.from.x));
+
+    Widget view(Score score, {Set<int> systemBreaks = const {}}) => wrap(
+          MultiSystemView(
+            score: score,
+            staffSpace: 2,
+            justify: false,
+            systemBreaks: systemBreaks,
+          ),
+          width: 800,
+        );
+
+    testWidgets('begins a system at each caller-chosen measure',
+        (tester) async {
+      await tester.pumpWidget(view(eightMeasures()));
+      expect(renderOf(tester).multiSystemLayout!.systems, hasLength(1));
+
+      await tester.pumpWidget(view(eightMeasures(), systemBreaks: {4}));
+      expect(tester.takeException(), isNull);
+      final systems = renderOf(tester).multiSystemLayout!.systems;
+      expect([for (final s in systems) (s.firstMeasure, s.lastMeasure)],
+          [(0, 3), (4, 7)]);
+      expect(renderOf(tester).systemBreaks, {4});
+    });
+
+    testWidgets('closes the broken system thin and only the last thin+thick',
+        (tester) async {
+      await tester.pumpWidget(view(eightMeasures(), systemBreaks: {4}));
+      final systems = renderOf(tester).multiSystemLayout!.systems;
+      final first = barlinesOf(systems[0].layout);
+      final thinThickness = first.first.thickness;
+      expect(first.every((l) => l.thickness == thinThickness), isTrue,
+          reason: 'one barline weight throughout the first system');
+      expect(first.last.from.x + thinThickness / 2,
+          closeTo(systems[0].layout.width, 1e-9));
+      final last = barlinesOf(systems[1].layout);
+      expect(last.last.thickness, greaterThan(thinThickness));
+      expect(last[last.length - 2].thickness, thinThickness);
+      expect(last.where((l) => l.thickness > thinThickness), hasLength(1));
+    });
+
+    testWidgets('an equal set keeps the layout, a new one relays it out',
+        (tester) async {
+      await tester.pumpWidget(view(eightMeasures(), systemBreaks: {4}));
+      final before = renderOf(tester).multiSystemLayout;
+      await tester.pumpWidget(view(eightMeasures(), systemBreaks: {4}));
+      expect(identical(renderOf(tester).multiSystemLayout, before), isTrue);
+      await tester.pumpWidget(view(eightMeasures()));
+      expect(renderOf(tester).multiSystemLayout!.systems, hasLength(1));
+    });
+
+    testWidgets('keeps its own copy of the set it is given', (tester) async {
+      final breaks = <int>{};
+      await tester.pumpWidget(view(eightMeasures(), systemBreaks: breaks));
+      final render = renderOf(tester);
+      expect(render.multiSystemLayout!.systems, hasLength(1));
+      // Changed in place with no rebuild: a relayout still uses the view's
+      // copy, which the change does not reach.
+      breaks.add(4);
+      render.markNeedsLayout();
+      await tester.pump();
+      expect(render.systemBreaks, isEmpty);
+      expect(render.multiSystemLayout!.systems, hasLength(1));
+      // A rebuild passing the same set object: its members now differ from
+      // the copy, so the view copies them and relays out.
+      await tester.pumpWidget(view(eightMeasures(), systemBreaks: breaks));
+      expect(render.systemBreaks, {4});
+      expect(
+          [for (final s in render.multiSystemLayout!.systems) s.firstMeasure],
+          [0, 4]);
+      // A new set with the same members as the copy keeps the layout.
+      final kept = render.multiSystemLayout;
+      await tester.pumpWidget(view(eightMeasures(), systemBreaks: {4}));
+      expect(identical(render.multiSystemLayout, kept), isTrue);
+      // A new set with other members relays out with the new breaks.
+      await tester.pumpWidget(view(eightMeasures(), systemBreaks: {2}));
+      expect(render.systemBreaks, {2});
+      expect(
+          [for (final s in render.multiSystemLayout!.systems) s.firstMeasure],
+          [0, 2]);
+    });
+
+    testWidgets('no breaks given lays out as the core does without breaks',
+        (tester) async {
+      await tester.pumpWidget(
+        wrap(MultiSystemView(score: eightMeasures(), staffSpace: 10)),
+      );
+      final render = renderOf(tester);
+      expect(render.systemBreaks, isEmpty);
+      final widget = render.multiSystemLayout!;
+      final settings = LayoutSettings(metadata: Bravura.metadataOrNull!);
+      final core = layoutSystems(eightMeasures(), settings, maxWidth: 40);
+      expect([for (final s in widget.systems) s.firstMeasure],
+          [for (final s in core.systems) s.firstMeasure]);
+    });
+
+    testWidgets('draws no clef on any system of a clef-less score',
+        (tester) async {
+      await tester.pumpWidget(
+          view(eightMeasures().copyWith(clefless: true), systemBreaks: {2, 5}));
+      final systems = renderOf(tester).multiSystemLayout!.systems;
+      expect(systems, hasLength(3));
+      for (final system in systems) {
+        expect(
+            system.layout.primitives
+                .whereType<GlyphPrimitive>()
+                .where((g) => g.smuflName.toLowerCase().contains('clef')),
+            isEmpty);
+      }
+    });
+  });
 }

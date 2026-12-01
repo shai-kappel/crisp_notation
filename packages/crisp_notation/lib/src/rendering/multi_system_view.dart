@@ -20,10 +20,15 @@ import 'theme.dart';
 /// Renders a [Score] wrapped into multiple systems (lines) that fit the
 /// available width — sheet-music style.
 ///
-/// Line breaking comes from `crisp_notation_core`'s [layoutSystems]: measures
-/// are packed greedily, every system restates clef and key signature, and
-/// all systems except the last are justified to the full width (disable
-/// with [justify]). Resizing the widget rebreaks the score.
+/// Line breaking comes from `crisp_notation_core`'s [layoutSystems]: the
+/// breaks are chosen for the whole rest of the piece so that the lines come
+/// out as even as possible (not packed greedily), every system restates the
+/// clef and key signature in force at its start (a `Score.clefless` score
+/// draws no key signature and leaves out its own clef, though not a clef
+/// change), and all systems except the last are justified to the full width
+/// (disable with [justify]). Resizing the widget rebreaks the score.
+/// [systemBreaks] adds breaks the caller chooses, before the measures it
+/// names.
 ///
 /// Highlighting and tapping work exactly like `StaffView`: changing
 /// [highlightedIds] repaints but never relayouts, and [onElementTap]
@@ -51,6 +56,24 @@ class MultiSystemView extends LeafRenderObjectWidget {
 
   /// Whether to stretch every non-final system to the full width.
   final bool justify;
+
+  /// Measure indices (0-based) that must begin a new system, passed to the
+  /// core [layoutSystems] as its `systemBreaks`: a system always ends before
+  /// each of these measures, whatever width remains. The width still breaks
+  /// a system that does not fit, so there may be more systems than breaks.
+  /// Index 0 and indices past the last measure have no effect.
+  ///
+  /// Every system but the last closes with a single thin barline, a caller's
+  /// break included; only the last system closes with the end-of-score
+  /// thin+thick barline (a measure's own explicit barline style still wins).
+  /// Empty (the default) leaves line breaking to the width alone, as before.
+  ///
+  /// The view keeps its own copy of the set's members and compares a rebuild's
+  /// set with that copy by members, not by identity: a set with the same
+  /// members keeps the layout, and one with other members relays it out. A
+  /// set changed in place after it was given does not reach the view until a
+  /// rebuild passes it again.
+  final Set<int> systemBreaks;
 
   /// Multiplier on note spacing for every system before any justification
   /// (at least 1.0), for music spread wider than its natural spacing.
@@ -160,6 +183,7 @@ class MultiSystemView extends LeafRenderObjectWidget {
     this.systemDistance,
     this.systemGap = 4.0,
     this.justify = true,
+    this.systemBreaks = const {},
     this.spacingStretch = 1.0,
     this.drawTimeSignature = true,
     this.highlightedIds = const {},
@@ -194,6 +218,7 @@ class MultiSystemView extends LeafRenderObjectWidget {
         systemGap: systemGap,
         systemDistance: systemDistance,
         justify: justify,
+        systemBreaks: systemBreaks,
         spacingStretch: spacingStretch,
         drawTimeSignature: drawTimeSignature,
         highlightedIds: highlightedIds,
@@ -231,6 +256,7 @@ class MultiSystemView extends LeafRenderObjectWidget {
       ..systemGap = systemGap
       ..systemDistance = systemDistance
       ..justify = justify
+      ..systemBreaks = systemBreaks
       ..spacingStretch = spacingStretch
       ..drawTimeSignature = drawTimeSignature
       ..highlightedIds = highlightedIds
@@ -268,6 +294,7 @@ class RenderMultiSystemView extends RenderBox
     required double systemGap,
     double? systemDistance,
     required bool justify,
+    Set<int> systemBreaks = const {},
     double spacingStretch = 1.0,
     bool drawTimeSignature = true,
     required Set<String> highlightedIds,
@@ -278,6 +305,7 @@ class RenderMultiSystemView extends RenderBox
         _systemGap = systemGap,
         _systemDistance = systemDistance,
         _justify = justify,
+        _systemBreaks = Set<int>.unmodifiable(systemBreaks),
         _spacingStretch = spacingStretch,
         _drawTimeSignature = drawTimeSignature,
         _highlightedIds = highlightedIds,
@@ -498,6 +526,20 @@ class RenderMultiSystemView extends RenderBox
     markNeedsLayout();
   }
 
+  Set<int> _systemBreaks;
+
+  /// Measure indices that must begin a new system (see
+  /// [MultiSystemView.systemBreaks]). The render object holds an unmodifiable
+  /// copy of the set it is given, and this getter returns that copy. A set
+  /// with the same members as the copy changes nothing; any other is copied
+  /// and relays out.
+  Set<int> get systemBreaks => _systemBreaks;
+  set systemBreaks(Set<int> value) {
+    if (setEquals(value, _systemBreaks)) return;
+    _systemBreaks = Set<int>.unmodifiable(value);
+    markNeedsLayout();
+  }
+
   double _spacingStretch;
 
   /// Multiplier on note spacing for every system before justification.
@@ -678,6 +720,7 @@ class RenderMultiSystemView extends RenderBox
       justify: _justify,
       spacingStretch: _spacingStretch,
       drawTimeSignature: _drawTimeSignature,
+      systemBreaks: _systemBreaks,
       showNoteNames: _showNoteNames,
       showNoteOctaves: _showNoteOctaves,
       noteNameStyle: _noteNameStyle,

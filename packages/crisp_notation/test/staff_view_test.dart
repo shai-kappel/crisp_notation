@@ -146,4 +146,46 @@ void main() {
     expect(tappedStandard, isEmpty);
     expect(tappedKids, ['e0']);
   });
+
+  testWidgets(
+      'a clef-less score paints no clef or key signature and is one clef '
+      'narrower; an ordinary score still paints both', (tester) async {
+    final treble = Score.simple(
+      keySignature: const KeySignature(0),
+      notes: 'a4:w b4 c5 g#5',
+    );
+    Future<RenderStaffView> pump(Score score) async {
+      await tester.pumpWidget(wrap(StaffView(score: score, staffSpace: 10)));
+      return tester.renderObject<RenderStaffView>(find.byType(StaffView));
+    }
+
+    bool furniture(GlyphPrimitive g, String prefix) =>
+        g.elementId == null && g.smuflName.startsWith(prefix);
+
+    final ordinary = (await pump(treble)).scoreLayout!;
+    final ordinaryWidth = tester.getSize(find.byType(StaffView)).width;
+    expect(
+      ordinary.primitives
+          .whereType<GlyphPrimitive>()
+          .where((g) => furniture(g, 'gClef')),
+      hasLength(1),
+    );
+
+    final bare = (await pump(treble.copyWith(clefless: true))).scoreLayout!;
+    final bareWidth = tester.getSize(find.byType(StaffView)).width;
+    final glyphs = bare.primitives.whereType<GlyphPrimitive>();
+    expect(glyphs.where((g) => furniture(g, 'gClef')), isEmpty);
+    expect(glyphs.where((g) => furniture(g, 'accidental')), isEmpty);
+    // The G sharp keeps its own accidental.
+    expect(
+      glyphs.where(
+          (g) => g.elementId != null && g.smuflName == 'accidentalSharp'),
+      hasLength(1),
+    );
+    final settings = LayoutSettings(metadata: Bravura.metadataOrNull!);
+    final clefAdvance =
+        settings.metadata.bBoxOf('gClef').width + settings.clefGap;
+    expect(bareWidth, closeTo(ordinaryWidth - clefAdvance * 10, 0.01));
+    expect(tester.takeException(), isNull);
+  });
 }

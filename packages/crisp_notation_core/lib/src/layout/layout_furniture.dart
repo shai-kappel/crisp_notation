@@ -91,7 +91,11 @@ int _keyStepPosition(Clef clef, Step step) {
 extension _Furniture on _LayoutBuilder {
   /// Rule 1: clef anchored on its reference line (gClef on G4's line,
   /// fClef on F3's, cClef on C4's).
+  ///
+  /// A clef-less score ([Score.clefless]) draws none and keeps no room for
+  /// it: its staff starts at the leading padding.
   void _layoutClef() {
+    if (score.clefless) return;
     final (glyph, position) = _clefGlyph(_clef);
     _addGlyph(glyph, _x, _yOf(position));
     _x += _glyphWidth(glyph) + s.clefGap;
@@ -100,8 +104,9 @@ extension _Furniture on _LayoutBuilder {
   /// Rule 2: key signature in standard order at conventional octaves, or a
   /// non-standard [KeySignature.custom] with each accidental at its own step.
   void _layoutKeySignature() {
-    // A neutral percussion staff carries no key signature.
-    if (_clef == Clef.percussion) return;
+    // A neutral percussion staff carries no key signature, and neither
+    // does a clef-less one.
+    if (_clef == Clef.percussion || score.clefless) return;
     final custom = _key.custom;
     if (custom != null) {
       for (final acc in custom) {
