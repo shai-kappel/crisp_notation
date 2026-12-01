@@ -601,22 +601,35 @@ void main() {
       expect(renderOf(tester).multiSystemLayout!.systems, hasLength(1));
     });
 
-    testWidgets('a set changed in place is not seen', (tester) async {
+    testWidgets('keeps its own copy of the set it is given', (tester) async {
       final breaks = <int>{};
       await tester.pumpWidget(view(eightMeasures(), systemBreaks: breaks));
-      expect(renderOf(tester).multiSystemLayout!.systems, hasLength(1));
-      // The view keeps the set it was given, so the changed set compares
-      // equal to itself: the documented reason to pass a new set.
+      final render = renderOf(tester);
+      expect(render.multiSystemLayout!.systems, hasLength(1));
+      // Changed in place with no rebuild: a relayout still uses the view's
+      // copy, which the change does not reach.
       breaks.add(4);
+      render.markNeedsLayout();
+      await tester.pump();
+      expect(render.systemBreaks, isEmpty);
+      expect(render.multiSystemLayout!.systems, hasLength(1));
+      // A rebuild passing the same set object: its members now differ from
+      // the copy, so the view copies them and relays out.
       await tester.pumpWidget(view(eightMeasures(), systemBreaks: breaks));
-      expect(renderOf(tester).multiSystemLayout!.systems, hasLength(1));
-      // The view now holds {4} too, so a new set with those members is not
-      // seen either; one with other members is.
+      expect(render.systemBreaks, {4});
+      expect(
+          [for (final s in render.multiSystemLayout!.systems) s.firstMeasure],
+          [0, 4]);
+      // A new set with the same members as the copy keeps the layout.
+      final kept = render.multiSystemLayout;
       await tester.pumpWidget(view(eightMeasures(), systemBreaks: {4}));
-      expect(renderOf(tester).multiSystemLayout!.systems, hasLength(1));
+      expect(identical(render.multiSystemLayout, kept), isTrue);
+      // A new set with other members relays out with the new breaks.
       await tester.pumpWidget(view(eightMeasures(), systemBreaks: {2}));
-      final systems = renderOf(tester).multiSystemLayout!.systems;
-      expect([for (final s in systems) s.firstMeasure], [0, 2]);
+      expect(render.systemBreaks, {2});
+      expect(
+          [for (final s in render.multiSystemLayout!.systems) s.firstMeasure],
+          [0, 2]);
     });
 
     testWidgets('no breaks given lays out as the core does without breaks',

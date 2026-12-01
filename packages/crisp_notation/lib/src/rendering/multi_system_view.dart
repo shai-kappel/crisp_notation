@@ -68,12 +68,11 @@ class MultiSystemView extends LeafRenderObjectWidget {
   /// thin+thick barline (a measure's own explicit barline style still wins).
   /// Empty (the default) leaves line breaking to the width alone, as before.
   ///
-  /// The set is compared by its members, not by identity: a rebuild with a
-  /// set holding the same members keeps the layout. Treat it as immutable and
-  /// pass a new set to change the breaks. The view keeps the set it is given,
-  /// so a set changed in place is not seen (it compares equal to itself), and
-  /// a later new set with the same members as the changed one is not seen
-  /// either.
+  /// The view keeps its own copy of the set's members and compares a rebuild's
+  /// set with that copy by members, not by identity: a set with the same
+  /// members keeps the layout, and one with other members relays it out. A
+  /// set changed in place after it was given does not reach the view until a
+  /// rebuild passes it again.
   final Set<int> systemBreaks;
 
   /// Multiplier on note spacing for every system before any justification
@@ -306,7 +305,7 @@ class RenderMultiSystemView extends RenderBox
         _systemGap = systemGap,
         _systemDistance = systemDistance,
         _justify = justify,
-        _systemBreaks = systemBreaks,
+        _systemBreaks = Set<int>.unmodifiable(systemBreaks),
         _spacingStretch = spacingStretch,
         _drawTimeSignature = drawTimeSignature,
         _highlightedIds = highlightedIds,
@@ -530,14 +529,14 @@ class RenderMultiSystemView extends RenderBox
   Set<int> _systemBreaks;
 
   /// Measure indices that must begin a new system (see
-  /// [MultiSystemView.systemBreaks]). A set with the same members as the
-  /// current one changes nothing; any other relays out. The set is kept as
-  /// given, not copied: pass a new set to change it, never the current one
-  /// changed in place.
+  /// [MultiSystemView.systemBreaks]). The render object holds an unmodifiable
+  /// copy of the set it is given, and this getter returns that copy. A set
+  /// with the same members as the copy changes nothing; any other is copied
+  /// and relays out.
   Set<int> get systemBreaks => _systemBreaks;
   set systemBreaks(Set<int> value) {
     if (setEquals(value, _systemBreaks)) return;
-    _systemBreaks = value;
+    _systemBreaks = Set<int>.unmodifiable(value);
     markNeedsLayout();
   }
 
