@@ -119,8 +119,7 @@ void main() {
       expect(_overlap(_box(accidentals[0]), _box(accidentals[1])), isFalse);
     });
 
-    test('R7 (U1): the double flat is nearest the chord, the flat outside',
-        () {
+    test('R7 (U1): the double flat is nearest the chord, the flat outside', () {
       final doubleFlat = accidentals[0], flat = accidentals[1];
       expect(doubleFlat.smuflName, 'accidentalDoubleFlat');
       expect(flat.smuflName, 'accidentalFlat');

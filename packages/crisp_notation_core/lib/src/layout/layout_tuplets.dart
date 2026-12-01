@@ -84,8 +84,7 @@ extension _Tuplets on _LayoutBuilder {
             below: false);
         hookDir = 1;
       }
-      final fullyBeamed =
-          drawnBeams.contains((span.startIndex, span.endIndex));
+      final fullyBeamed = drawnBeams.contains((span.startIndex, span.endIndex));
       _drawTupletBracket(x1, x2, bracketY, hookDir, span.actual,
           lines: !fullyBeamed);
     }
