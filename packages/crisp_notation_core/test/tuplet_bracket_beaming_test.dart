@@ -80,7 +80,8 @@ void main() {
   });
 
   group('R10 row shapes', () {
-    test('duplet: beamed 2:3 eighth pairs have no bracket, an unbeamed '
+    test(
+        'duplet: beamed 2:3 eighth pairs have no bracket, an unbeamed '
         '2:3 quarter pair has one', () {
       // abcjs: (2ce (2dB | (2c2A2 |]  in 6/8.
       final layout = layoutOf(Score.simple(
@@ -95,7 +96,8 @@ void main() {
       expect(hookCount(layout), 2);
     });
 
-    test('triplet: beamed eighth triplets have no bracket, an unbeamed '
+    test(
+        'triplet: beamed eighth triplets have no bracket, an unbeamed '
         'quarter triplet has one', () {
       // abcjs: (3cde (3fed | (3c2B2A2 |]  in 2/4.
       final layout = layoutOf(Score.simple(
@@ -110,7 +112,8 @@ void main() {
       expect(hookCount(layout), 2);
     });
 
-    test('quintuplet: a beamed sixteenth 5:4 and a beamed eighth 5:4 have '
+    test(
+        'quintuplet: a beamed sixteenth 5:4 and a beamed eighth 5:4 have '
         'no bracket', () {
       // abcjs: (5:4:5cdefg a4 | (5:4:5g2f2e2d2c2 |]  in 2/4, L:1/16.
       final layout = layoutOf(Score.simple(
@@ -171,7 +174,8 @@ void main() {
       expect(hookCount(layout), 2);
     });
 
-    test('quintuplet bar 2: five eighths 5:4 in 2/4 are one beam across '
+    test(
+        'quintuplet bar 2: five eighths 5:4 in 2/4 are one beam across '
         'both beats, digit 5, no bracket', () {
       final layout = layoutOf(Score.simple(
         timeSignature: const TimeSignature(2, 4),

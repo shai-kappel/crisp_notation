@@ -867,8 +867,7 @@ class _LayoutBuilder {
   /// has at least two notes. Rests inside the span are skipped, as meter
   /// beaming skips them. The span's notes replace whatever groups the meter
   /// split them into.
-  List<_BeamGroup> _beamTupletsWhole(
-      Measure measure, List<_BeamGroup> groups) {
+  List<_BeamGroup> _beamTupletsWhole(Measure measure, List<_BeamGroup> groups) {
     if (score.beamsExplicit) return groups;
     final elements = measure.elements;
     final spans = [
@@ -2291,6 +2290,7 @@ class _LayoutBuilder {
     }
     return slurStart;
   }
+
   /// Rule 8 helper: ledger lines at even positions outside the staff.
   void _addLedgerLines(
     int bottomPosition,
