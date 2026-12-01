@@ -7,16 +7,23 @@
   clef makes this a scale?"). The notes stay where `Score.clef` places them,
   so a clef-less treble score puts every note on its treble line or space,
   with its own accidentals. The staff starts at the leading padding, with no
-  room kept for the missing clef, so it is exactly one clef advance narrower
-  than the same score with its clef. A key change draws no signature and no
-  cancelling naturals. Every system of a wrapped score is clef-less too, and
-  the flag survives `copyWith` and `transposedBy`. A score that does not set
-  it lays out and paints exactly as before.
-- Tests pin what `layoutSystems(systemBreaks:)` already draws at a break the
-  caller chooses: each named measure begins a system, a system ended by such
-  a break closes with one thin barline, only the last system closes with the
-  thin+thick end barline, a clef-less score stays clef-less on every system,
-  and an empty set lays out exactly as no set. No library code changed.
+  room kept for the missing clef or key signature: a score is narrower than
+  the same score with its clef by one clef advance plus the width of its key
+  signature (none in `KeySignature(0)`). A key change draws no signature and
+  no cancelling naturals. Only the score's own clef is left out: a clef
+  change is drawn, inside a system and, under `layoutSystems`, at the start
+  of a system (a break the caller chooses or one the width makes) as a clef
+  change at its first measure; a system that starts in a clef other than the
+  score's own, after a change on an earlier system, draws that clef the same
+  way. Every other system of a wrapped score is clef-less too, and the flag
+  survives `copyWith` and `transposedBy` and counts in `==` and `hashCode`.
+  A score that does not set it lays out and paints exactly as before.
+- Tests pin what `layoutSystems(systemBreaks:)` draws at a break the caller
+  chooses: each named measure begins a system, a system ended by such a
+  break closes with one thin barline, only the last system closes with the
+  thin+thick end barline, the systems lint clean, a clef-less score with no
+  clef change draws no clef on any system, and an empty set adds no break.
+  No library code changed for these.
 
 ## 0.14.0 (2026-11-01)
 

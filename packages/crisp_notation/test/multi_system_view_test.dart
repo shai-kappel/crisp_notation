@@ -601,6 +601,24 @@ void main() {
       expect(renderOf(tester).multiSystemLayout!.systems, hasLength(1));
     });
 
+    testWidgets('a set changed in place is not seen', (tester) async {
+      final breaks = <int>{};
+      await tester.pumpWidget(view(eightMeasures(), systemBreaks: breaks));
+      expect(renderOf(tester).multiSystemLayout!.systems, hasLength(1));
+      // The view keeps the set it was given, so the changed set compares
+      // equal to itself: the documented reason to pass a new set.
+      breaks.add(4);
+      await tester.pumpWidget(view(eightMeasures(), systemBreaks: breaks));
+      expect(renderOf(tester).multiSystemLayout!.systems, hasLength(1));
+      // The view now holds {4} too, so a new set with those members is not
+      // seen either; one with other members is.
+      await tester.pumpWidget(view(eightMeasures(), systemBreaks: {4}));
+      expect(renderOf(tester).multiSystemLayout!.systems, hasLength(1));
+      await tester.pumpWidget(view(eightMeasures(), systemBreaks: {2}));
+      final systems = renderOf(tester).multiSystemLayout!.systems;
+      expect([for (final s in systems) s.firstMeasure], [0, 2]);
+    });
+
     testWidgets('no breaks given lays out as the core does without breaks',
         (tester) async {
       await tester.pumpWidget(

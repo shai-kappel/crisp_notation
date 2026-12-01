@@ -9,9 +9,14 @@
   more systems than breaks. Every system but the last closes with a single
   thin barline, a caller's break included; only the last system closes with
   the end-of-score thin+thick barline. A clef-less score (`Score.clefless`)
-  draws no clef on any of the systems. With no breaks given the view lays out
-  and paints as before; a set with the same members as the current one does
-  not relay out.
+  leaves out only its own clef: a clef change is drawn inside a system, and
+  at a system's start (a caller's break or a width break) as a clef change
+  at its first measure, and a system that starts in a clef other than the
+  score's own draws that clef the same way. With no breaks given the view
+  lays out and paints as before. The set is compared by its members: one
+  with the same members as the current one does not relay out, so pass a
+  new set to change the breaks rather than changing the current one in
+  place.
 
 ## 0.14.0 (2026-11-01)
 

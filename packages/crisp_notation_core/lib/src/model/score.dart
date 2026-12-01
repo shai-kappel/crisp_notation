@@ -27,9 +27,16 @@ class Score {
   /// staff starts at the leading padding, with no room kept for the missing
   /// clef or signature. The key signature is not drawn, at the start or at a
   /// key change, but still decides which notes need an accidental; give a
-  /// clef-less score `KeySignature(0)` unless that is wanted. A mid-score
-  /// clef change is still drawn. A score that does not set this lays out
-  /// exactly as before it existed.
+  /// clef-less score `KeySignature(0)` unless that is wanted.
+  ///
+  /// Only the score's own clef is left out: at the start and, in
+  /// `layoutSystems`, at the start of every system where it is the clef in
+  /// force. A clef change is drawn, as a clef change, inside a system and at
+  /// a system's start alike (a break the caller chooses or one the width
+  /// makes); a system that starts in a clef other than the score's own,
+  /// after a change on an earlier system, draws that clef as a change at its
+  /// first measure. A score that does not set this lays out exactly as
+  /// before it existed.
   final bool clefless;
 
   /// The key signature (default: no sharps or flats).

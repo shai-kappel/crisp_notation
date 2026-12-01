@@ -5,6 +5,8 @@ import 'dart:math';
 import 'package:crisp_notation_core/crisp_notation_core.dart';
 import 'package:test/test.dart';
 
+import 'support/layout_lint.dart';
+
 late final SmuflMetadata metadata;
 late final LayoutSettings settings;
 
@@ -626,11 +628,33 @@ void main() {
     LinePrimitive closingBarlineOf(ScoreLayout layout) =>
         barlinesOf(layout).last;
 
+    // The engraving lint and the barline check (support/layout_lint.dart) on
+    // every system of [systems], each against the measures it draws.
+    void expectClean(Score score, List<SystemLayout> systems) {
+      for (final (k, system) in systems.indexed) {
+        final closes = k == systems.length - 1;
+        final measures =
+            score.measures.sublist(system.firstMeasure, system.lastMeasure + 1);
+        final issues = [
+          ...lintLayout(system.layout, settings,
+              closes: closes, lastMeasure: measures.last),
+          ...barlineMismatches(system.layout,
+              Score(clef: Clef.treble, measures: measures), settings,
+              closes: closes),
+        ];
+        expect(issues, isEmpty, reason: 'system $k:\n${issues.join('\n')}');
+      }
+    }
+
     test('a caller-chosen break begins a new system at each named measure', () {
-      final broken = layoutSystems(eightMeasures(), settings,
-          maxWidth: 10000, justify: false, systemBreaks: const {2, 5});
-      expect([for (final s in broken.systems) (s.firstMeasure, s.lastMeasure)],
-          [(0, 1), (2, 4), (5, 7)]);
+      for (final justify in [false, true]) {
+        final broken = layoutSystems(eightMeasures(), settings,
+            maxWidth: 10000, justify: justify, systemBreaks: const {2, 5});
+        expect(
+            [for (final s in broken.systems) (s.firstMeasure, s.lastMeasure)],
+            [(0, 1), (2, 4), (5, 7)]);
+        expectClean(eightMeasures(), broken.systems);
+      }
     });
 
     test('a system ended by a caller-chosen break closes with one thin barline',
@@ -672,25 +696,21 @@ void main() {
       }
     });
 
-    test('an empty break set lays out exactly as no break set', () {
-      for (final maxWidth in [40.0, 10000.0]) {
-        final plain =
-            layoutSystems(eightMeasures(), settings, maxWidth: maxWidth);
-        final empty = layoutSystems(eightMeasures(), settings,
-            maxWidth: maxWidth, systemBreaks: const {});
-        expect(empty.systems.length, plain.systems.length);
-        for (var i = 0; i < plain.systems.length; i++) {
-          expect(empty.systems[i].firstMeasure, plain.systems[i].firstMeasure);
-          expect(empty.systems[i].layout.width, plain.systems[i].layout.width);
-          expect(
-              empty.systems[i].layout.primitives
-                  .map((p) => p.toString())
-                  .toList(),
-              plain.systems[i].layout.primitives
-                  .map((p) => p.toString())
-                  .toList());
-        }
-      }
+    test(
+        'an empty break set adds no break: a score that fits is one '
+        'system, drawn as the single-line layout draws it', () {
+      final score = eightMeasures();
+      // Computed without layoutSystems: the whole score on one line.
+      final line = const LayoutEngine().layout(score, settings);
+      final empty = layoutSystems(score, settings,
+          maxWidth: 10000, systemBreaks: <int>{});
+      expect(empty.systems, hasLength(1));
+      expect(empty.systems.single.layout.width, line.width);
+      expect(
+          empty.systems.single.layout.primitives
+              .map((p) => p.toString())
+              .toList(),
+          line.primitives.map((p) => p.toString()).toList());
     });
 
     test('breaks at measure 0 and past the last measure change nothing', () {
@@ -720,9 +740,22 @@ void main() {
             .whereType<GlyphPrimitive>()
             .where((g) => g.smuflName.toLowerCase().contains('clef'));
         expect(clefs, isEmpty, reason: 'system from ${system.firstMeasure}');
-        expect(layout.measureRegions.first.startX,
-            greaterThanOrEqualTo(settings.leadingPadding));
       }
+      // No room is kept for a clef: the first system starts after its time
+      // signature only, as the single-line clef-less layout does, and the
+      // later ones, which restate no time signature, at the leading padding.
+      expect(
+          systems[0].layout.measureRegions.first.startX,
+          const LayoutEngine()
+              .layout(clefless, settings)
+              .measureRegions
+              .first
+              .startX);
+      expect(systems[1].layout.measureRegions.first.startX,
+          settings.leadingPadding);
+      expect(systems[2].layout.measureRegions.first.startX,
+          settings.leadingPadding);
+      expectClean(clefless, systems);
       expect(closingBarlineOf(systems[0].layout).thickness,
           settings.thinBarlineThickness);
       expect(closingBarlineOf(systems[1].layout).thickness,

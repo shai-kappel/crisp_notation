@@ -20,11 +20,15 @@ import 'theme.dart';
 /// Renders a [Score] wrapped into multiple systems (lines) that fit the
 /// available width — sheet-music style.
 ///
-/// Line breaking comes from `crisp_notation_core`'s [layoutSystems]: measures
-/// are packed greedily, every system restates clef and key signature, and
-/// all systems except the last are justified to the full width (disable
-/// with [justify]). Resizing the widget rebreaks the score. [systemBreaks]
-/// adds breaks the caller chooses, before the measures it names.
+/// Line breaking comes from `crisp_notation_core`'s [layoutSystems]: the
+/// breaks are chosen for the whole rest of the piece so that the lines come
+/// out as even as possible (not packed greedily), every system restates the
+/// clef and key signature in force at its start (a `Score.clefless` score
+/// draws no key signature and leaves out its own clef, though not a clef
+/// change), and all systems except the last are justified to the full width
+/// (disable with [justify]). Resizing the widget rebreaks the score.
+/// [systemBreaks] adds breaks the caller chooses, before the measures it
+/// names.
 ///
 /// Highlighting and tapping work exactly like `StaffView`: changing
 /// [highlightedIds] repaints but never relayouts, and [onElementTap]
@@ -63,6 +67,13 @@ class MultiSystemView extends LeafRenderObjectWidget {
   /// break included; only the last system closes with the end-of-score
   /// thin+thick barline (a measure's own explicit barline style still wins).
   /// Empty (the default) leaves line breaking to the width alone, as before.
+  ///
+  /// The set is compared by its members, not by identity: a rebuild with a
+  /// set holding the same members keeps the layout. Treat it as immutable and
+  /// pass a new set to change the breaks. The view keeps the set it is given,
+  /// so a set changed in place is not seen (it compares equal to itself), and
+  /// a later new set with the same members as the changed one is not seen
+  /// either.
   final Set<int> systemBreaks;
 
   /// Multiplier on note spacing for every system before any justification
@@ -520,7 +531,9 @@ class RenderMultiSystemView extends RenderBox
 
   /// Measure indices that must begin a new system (see
   /// [MultiSystemView.systemBreaks]). A set with the same members as the
-  /// current one changes nothing; any other relays out.
+  /// current one changes nothing; any other relays out. The set is kept as
+  /// given, not copied: pass a new set to change it, never the current one
+  /// changed in place.
   Set<int> get systemBreaks => _systemBreaks;
   set systemBreaks(Set<int> value) {
     if (setEquals(value, _systemBreaks)) return;

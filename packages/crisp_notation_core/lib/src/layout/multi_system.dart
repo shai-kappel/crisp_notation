@@ -244,8 +244,16 @@ class MultiSystemLayout {
 /// With [drawTimeSignature] false the first system leaves out its time
 /// signature, which still governs beaming; explicit changes are still drawn.
 ///
-/// Every system restates the clef and key signature current at its first
-/// measure; the time signature appears only on the first system and at
+/// The breaks are chosen for the whole rest of the piece, not greedily: each
+/// line's bars are the ones that make the remaining lines most even (each
+/// line costs its underfill squared plus a little per line; a last line
+/// under 35% full costs extra), and no line crosses a [systemBreaks] measure.
+///
+/// Every system restates the clef and key signature in force at its first
+/// measure, except on a [Score.clefless] score, which draws no key signature
+/// and leaves out its own clef (a clef change, and any other clef in force
+/// at a system's start, is drawn as a clef change at that system's first
+/// measure); the time signature appears only on the first system and at
 /// explicit changes. Non-final systems close with a plain thin barline;
 /// only the last carries the end-of-score barline. Slurs whose endpoints cross a
 /// break render as per-system continuation segments; dynamics and hairpins whose
@@ -312,8 +320,8 @@ MultiSystemLayout layoutSystems(
   // whether the meter is restated, so a few probes serve every line start.
   final leadingCache = <String, double>{};
   double leadingAt(int first) => leadingCache.putIfAbsent(
-      '${clefAt[first]}|${keyAt[first]}|${timeAt[first]}|'
-      '${drawTimeFor(first)}',
+      '${_openingClef(score, first, clefAt)}|${keyAt[first]}|'
+      '${timeAt[first]}|${drawTimeFor(first)}',
       () => leadingWidthFor(first));
   double widthOf(int first, int last) =>
       leadingAt(first) +
@@ -939,6 +947,38 @@ bool _isSilentRange(Score part, int start, int end) {
   return (clefAt, keyAt, timeAt);
 }
 
+/// The clef a system starting at measure [first] opens with, and the clef
+/// change its first measure keeps.
+///
+/// A score with a clef restates the clef in force, [clefAt] at [first], as
+/// its leading clef, and its first measure keeps no clef change.
+///
+/// A [Score.clefless] score draws no leading clef, so a clef that is not the
+/// score's own [Score.clef] is kept as a clef change on the first measure,
+/// where the layout draws it as it draws any clef change inside a system:
+///
+/// - a clef change on measure [first] stays on it, after the clef in force
+///   before it;
+/// - otherwise, a clef in force other than the score's own (from a change
+///   on an earlier system) is restated as a change from the score's own;
+/// - otherwise the system opens with the score's own clef, not drawn.
+(Clef, Clef?) _openingClef(Score score, int first, List<Clef> clefAt) {
+  final inForce = clefAt[first];
+  if (!score.clefless) return (inForce, null);
+  // The clef in force at the end of the previous measure.
+  var before = score.clef;
+  if (first > 0) {
+    before = clefAt[first - 1];
+    for (final inline in score.measures[first - 1].inlineClefs) {
+      before = inline.clef;
+    }
+  }
+  final change = score.measures[first].clefChange;
+  if (change != null && change != before) return (before, change);
+  if (inForce != score.clef) return (score.clef, inForce);
+  return (score.clef, null);
+}
+
 /// A sub-score of measures [first]..[last] with the correct starting
 /// state and only the spans that fit entirely inside the slice.
 Score _slice(
@@ -949,21 +989,23 @@ Score _slice(
   List<KeySignature> keyAt,
   List<TimeSignature?> timeAt,
 ) {
+  final (openingClef, openingClefChange) = _openingClef(score, first, clefAt);
   final measures = <Measure>[];
   for (var i = first; i <= last; i++) {
     var measure = score.measures[i];
     if (i == first &&
-        (measure.clefChange != null ||
+        (measure.clefChange != openingClefChange ||
             measure.keyChange != null ||
             measure.timeChange != null)) {
-      // The change is expressed by the system's leading state instead.
+      // The change is expressed by the system's leading state instead (a
+      // clef-less score's clef, by [_openingClef]).
       measure = Measure(
         measure.elements,
         voice2: measure.voice2,
         voice3: measure.voice3,
         voice4: measure.voice4,
         tuplets: measure.tuplets,
-        clefChange: null,
+        clefChange: openingClefChange,
         inlineClefs: measure.inlineClefs,
         keyChange: null,
         timeChange: null,
@@ -1023,7 +1065,7 @@ Score _slice(
   final sliceStart = sliceIndices.isEmpty ? null : sliceIndices.reduce(min);
   final sliceEnd = sliceIndices.isEmpty ? null : sliceIndices.reduce(max);
   return Score(
-    clef: clefAt[first],
+    clef: openingClef,
     // A clef-less score's systems are clef-less too.
     clefless: score.clefless,
     keySignature: keyAt[first],
