@@ -12,6 +12,11 @@
   cancelling naturals. Every system of a wrapped score is clef-less too, and
   the flag survives `copyWith` and `transposedBy`. A score that does not set
   it lays out and paints exactly as before.
+- Tests pin what `layoutSystems(systemBreaks:)` already draws at a break the
+  caller chooses: each named measure begins a system, a system ended by such
+  a break closes with one thin barline, only the last system closes with the
+  thin+thick end barline, a clef-less score stays clef-less on every system,
+  and an empty set lays out exactly as no set. No library code changed.
 
 ## 0.14.0 (2026-11-01)
 

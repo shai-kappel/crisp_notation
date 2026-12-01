@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+- `MultiSystemView.systemBreaks` (default empty) takes the measure indices
+  that must begin a new system, and passes them to the core
+  `layoutSystems(systemBreaks:)`. A system always ends before each named
+  measure; the width still breaks a system that does not fit, so there may be
+  more systems than breaks. Every system but the last closes with a single
+  thin barline, a caller's break included; only the last system closes with
+  the end-of-score thin+thick barline. A clef-less score (`Score.clefless`)
+  draws no clef on any of the systems. With no breaks given the view lays out
+  and paints as before; a set with the same members as the current one does
+  not relay out.
+
 ## 0.14.0 (2026-11-01)
 
 Built on `crisp_notation_core` 0.14.0: chord symbols in MusicXML's full

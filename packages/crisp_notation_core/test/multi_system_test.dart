@@ -604,4 +604,130 @@ void main() {
       expect(multi.gapAfter(0, 1.5), 1.5);
     });
   });
+
+  group('caller-chosen systemBreaks', () {
+    // A barline is a vertical line over the whole staff (top line y 0 to
+    // bottom line y 4) at the thin or the thick barline thickness.
+    List<LinePrimitive> barlinesOf(ScoreLayout layout) => layout.primitives
+        .whereType<LinePrimitive>()
+        .where((l) =>
+            l.from.x == l.to.x &&
+            min(l.from.y, l.to.y) == 0 &&
+            max(l.from.y, l.to.y) == 4 &&
+            (l.thickness == settings.thinBarlineThickness ||
+                l.thickness == settings.thickBarlineThickness))
+        .toList()
+      ..sort((a, b) => a.from.x.compareTo(b.from.x));
+
+    bool isThick(LinePrimitive l) =>
+        l.thickness == settings.thickBarlineThickness;
+
+    // The barline drawn last on the staff, right of every other.
+    LinePrimitive closingBarlineOf(ScoreLayout layout) =>
+        barlinesOf(layout).last;
+
+    test('a caller-chosen break begins a new system at each named measure', () {
+      final broken = layoutSystems(eightMeasures(), settings,
+          maxWidth: 10000, justify: false, systemBreaks: const {2, 5});
+      expect([for (final s in broken.systems) (s.firstMeasure, s.lastMeasure)],
+          [(0, 1), (2, 4), (5, 7)]);
+    });
+
+    test('a system ended by a caller-chosen break closes with one thin barline',
+        () {
+      for (final justify in [false, true]) {
+        final systems = layoutSystems(eightMeasures(), settings,
+            maxWidth: 80, justify: justify, systemBreaks: const {2}).systems;
+        expect(systems.first.lastMeasure, 1, reason: 'justify: $justify');
+        for (final system in systems.take(systems.length - 1)) {
+          final layout = system.layout;
+          expect(barlinesOf(layout).where(isThick), isEmpty,
+              reason: 'no thick barline before the end of the score');
+          final closing = closingBarlineOf(layout);
+          expect(closing.thickness, settings.thinBarlineThickness);
+          // The staff ends at that thin line's outer edge.
+          expect(closing.from.x + settings.thinBarlineThickness / 2,
+              closeTo(layout.width, 1e-9));
+        }
+      }
+    });
+
+    test('only the last system closes with the thin and thick end barline', () {
+      final systems = layoutSystems(eightMeasures(), settings,
+          maxWidth: 10000, justify: false, systemBreaks: const {2, 5}).systems;
+      final last = barlinesOf(systems.last.layout);
+      expect(last.where(isThick), hasLength(1));
+      expect(isThick(last.last), isTrue, reason: 'thick on the outside');
+      final thin = last[last.length - 2];
+      expect(thin.thickness, settings.thinBarlineThickness);
+      expect(
+          last.last.from.x - thin.from.x,
+          closeTo(
+              settings.thinBarlineThickness / 2 +
+                  settings.barlineSeparation +
+                  settings.thickBarlineThickness / 2,
+              1e-9));
+      for (final system in systems.take(systems.length - 1)) {
+        expect(barlinesOf(system.layout).where(isThick), isEmpty);
+      }
+    });
+
+    test('an empty break set lays out exactly as no break set', () {
+      for (final maxWidth in [40.0, 10000.0]) {
+        final plain =
+            layoutSystems(eightMeasures(), settings, maxWidth: maxWidth);
+        final empty = layoutSystems(eightMeasures(), settings,
+            maxWidth: maxWidth, systemBreaks: const {});
+        expect(empty.systems.length, plain.systems.length);
+        for (var i = 0; i < plain.systems.length; i++) {
+          expect(empty.systems[i].firstMeasure, plain.systems[i].firstMeasure);
+          expect(empty.systems[i].layout.width, plain.systems[i].layout.width);
+          expect(
+              empty.systems[i].layout.primitives
+                  .map((p) => p.toString())
+                  .toList(),
+              plain.systems[i].layout.primitives
+                  .map((p) => p.toString())
+                  .toList());
+        }
+      }
+    });
+
+    test('breaks at measure 0 and past the last measure change nothing', () {
+      final plain = layoutSystems(eightMeasures(), settings,
+          maxWidth: 10000, justify: false);
+      final outside = layoutSystems(eightMeasures(), settings,
+          maxWidth: 10000, justify: false, systemBreaks: const {0, 8, 99});
+      expect(outside.systems, hasLength(1));
+      expect(
+          outside.systems.single.layout.primitives
+              .map((p) => p.toString())
+              .toList(),
+          plain.systems.single.layout.primitives
+              .map((p) => p.toString())
+              .toList());
+    });
+
+    test('a clef-less score keeps every system clef-less across the breaks',
+        () {
+      final clefless = eightMeasures().copyWith(clefless: true);
+      final systems = layoutSystems(clefless, settings,
+          maxWidth: 10000, justify: false, systemBreaks: const {2, 5}).systems;
+      expect(systems, hasLength(3));
+      for (final system in systems) {
+        final layout = system.layout;
+        final clefs = layout.primitives
+            .whereType<GlyphPrimitive>()
+            .where((g) => g.smuflName.toLowerCase().contains('clef'));
+        expect(clefs, isEmpty, reason: 'system from ${system.firstMeasure}');
+        expect(layout.measureRegions.first.startX,
+            greaterThanOrEqualTo(settings.leadingPadding));
+      }
+      expect(closingBarlineOf(systems[0].layout).thickness,
+          settings.thinBarlineThickness);
+      expect(closingBarlineOf(systems[1].layout).thickness,
+          settings.thinBarlineThickness);
+      expect(isThick(closingBarlineOf(systems[2].layout)), isTrue);
+    });
+  });
 }
